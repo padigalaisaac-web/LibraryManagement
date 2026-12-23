@@ -15,12 +15,20 @@ const bookSchema = new mongoose.Schema(
       type: Number,
       required: true,
       min: [0, 'Quantity cannot be negative'],
+      validate: {
+        validator: Number.isInteger,
+        message: 'Quantity must be a whole number'
+      },
       default: 1
     },
     availableQuantity: {
       type: Number,
       required: true,
       min: [0, 'Available quantity cannot be negative'],
+      validate: {
+        validator: Number.isInteger,
+        message: 'Available quantity must be a whole number'
+      },
       default: 1
     }
   },

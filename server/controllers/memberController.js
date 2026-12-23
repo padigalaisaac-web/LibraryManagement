@@ -1,15 +1,16 @@
 import Member from '../models/Member.js';
 import Transaction from '../models/Transaction.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
+import { buildSearchRegex } from '../utils/search.js';
 
 export const getMembers = asyncHandler(async (req, res) => {
-  const { search } = req.query;
-  const filter = search
+  const regex = buildSearchRegex(req.query.search);
+  const filter = regex
     ? {
         $or: [
-          { name: new RegExp(search, 'i') },
-          { email: new RegExp(search, 'i') },
-          { phone: new RegExp(search, 'i') }
+          { name: regex },
+          { email: regex },
+          { phone: regex }
         ]
       }
     : {};
@@ -24,16 +25,35 @@ export const getMember = asyncHandler(async (req, res) => {
 });
 
 export const createMember = asyncHandler(async (req, res) => {
-  const { name, email, phone, membershipDate } = req.body;
-  const member = await Member.create({ name, email, phone, membershipDate });
+  const { name, email, phone, membershipDate } = req.body || {};
+  const payload = { name, email, phone };
+  if (membershipDate !== undefined) payload.membershipDate = membershipDate;
+
+  const member = await Member.create(payload);
   res.status(201).json(member);
 });
 
 export const updateMember = asyncHandler(async (req, res) => {
-  const member = await Member.findByIdAndUpdate(req.params.id, req.body, {
-    new: true,
-    runValidators: true
-  });
+  const { name, email, phone } = req.body || {};
+  const updates = {};
+  if (name !== undefined) {
+    if (typeof name !== 'string') return res.status(400).json({ message: 'Name must be a string' });
+    updates.name = name;
+  }
+  if (email !== undefined) {
+    if (typeof email !== 'string') return res.status(400).json({ message: 'Email must be a string' });
+    updates.email = email;
+  }
+  if (phone !== undefined) {
+    if (typeof phone !== 'string') return res.status(400).json({ message: 'Phone must be a string' });
+    updates.phone = phone;
+  }
+
+  const member = await Member.findByIdAndUpdate(
+    req.params.id,
+    { $set: updates },
+    { new: true, runValidators: true }
+  );
   if (!member) return res.status(404).json({ message: 'Member not found' });
   res.json(member);
 });

@@ -9,9 +9,11 @@ export default function Transactions() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
 
-  const load = useCallback(async (value) => {
+  const load = useCallback(async (value, { clearInfo = false } = {}) => {
     setLoading(true);
+    if (clearInfo) setInfo('');
     try {
       setTransactions(await transactionService.list(value));
       setError('');
@@ -23,18 +25,22 @@ export default function Transactions() {
   }, []);
 
   useEffect(() => {
-    load(status);
+    load(status, { clearInfo: true });
   }, [load, status]);
 
   async function handleReturn(transaction) {
+    if (busyId) return;
+    setBusyId(transaction._id);
     try {
       await transactionService.markReturned(transaction._id);
       setInfo('Book marked as returned');
       setError('');
-      load(status);
+      await load(status);
     } catch (err) {
       setInfo('');
       setError(err.message);
+    } finally {
+      setBusyId('');
     }
   }
 
@@ -79,8 +85,12 @@ export default function Transactions() {
                 </td>
                 <td>
                   {t.status === 'issued' && (
-                    <button className="btn small primary" onClick={() => handleReturn(t)}>
-                      Return
+                    <button
+                      className="btn small primary"
+                      onClick={() => handleReturn(t)}
+                      disabled={busyId === t._id}
+                    >
+                      {busyId === t._id ? 'Returning...' : 'Return'}
                     </button>
                   )}
                 </td>

@@ -14,17 +14,36 @@ export default function MemberForm() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      setLoading(false);
+      setLoadFailed(false);
+      setForm(empty);
+      return;
+    }
+    let cancelled = false;
     setLoading(true);
+    setLoadFailed(false);
+    setError('');
     memberService
       .get(id)
-      .then((member) =>
-        setForm({ name: member.name, email: member.email, phone: member.phone })
-      )
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .then((member) => {
+        if (cancelled) return;
+        setForm({ name: member.name, email: member.email, phone: member.phone });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadFailed(true);
+        setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   function validate() {
@@ -38,7 +57,8 @@ export default function MemberForm() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!validate()) return;
+    if (loading || loadFailed || !validate()) return;
+    setError('');
     setSaving(true);
     try {
       if (id) await memberService.update(id, form);
@@ -61,7 +81,7 @@ export default function MemberForm() {
       <Message type="error" text={error} />
       <Loader show={loading} />
       <form className="form" onSubmit={handleSubmit} noValidate>
-        <fieldset className="fields" disabled={loading}>
+        <fieldset className="fields" disabled={loading || loadFailed || saving}>
           <label>
             Name
             <input value={form.name} onChange={(e) => update('name', e.target.value)} />
@@ -77,15 +97,19 @@ export default function MemberForm() {
             <input value={form.phone} onChange={(e) => update('phone', e.target.value)} />
             {fieldErrors.phone && <span className="field-error">{fieldErrors.phone}</span>}
           </label>
-          <div className="actions">
-            <button className="btn primary" type="submit" disabled={saving || loading}>
-              {saving ? 'Saving...' : 'Save'}
-            </button>
-            <button className="btn" type="button" onClick={() => navigate('/members')}>
-              Cancel
-            </button>
-          </div>
         </fieldset>
+        <div className="actions">
+          <button
+            className="btn primary"
+            type="submit"
+            disabled={saving || loading || loadFailed}
+          >
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+          <button className="btn" type="button" onClick={() => navigate('/members')}>
+            Cancel
+          </button>
+        </div>
       </form>
     </section>
   );

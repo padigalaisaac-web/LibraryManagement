@@ -39,7 +39,7 @@ cd server
 npm install
 cp .env.example .env      # adjust MONGODB_URI if needed
 npm run seed              # optional sample data
-npm run dev               # https://librarymanage.up.railway.app/
+npm run dev               # http://localhost:5000
 ```
 
 Frontend:
@@ -47,9 +47,14 @@ Frontend:
 ```bash
 cd client
 npm install
-cp .env.example .env      # VITE_API_URL=https://librarymanage.up.railway.app/api
+cp .env.example .env      # VITE_API_URL=http://localhost:5000/api
 npm run dev               # http://localhost:5173
 ```
+
+## Production environment variables
+
+- Backend (`server/`): set `NODE_ENV=production`, `MONGODB_URI`, and `CLIENT_ORIGIN` (comma-separated allowed frontend URLs).
+- Frontend (`client/`): set `VITE_API_URL` to your deployed backend API URL (for example, `https://librarymanage.up.railway.app/api`).
 
 ## API
 

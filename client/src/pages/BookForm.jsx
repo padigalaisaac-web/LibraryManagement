@@ -14,32 +14,52 @@ export default function BookForm() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id) {
+      setLoading(false);
+      setLoadFailed(false);
+      setForm(empty);
+      return;
+    }
+    let cancelled = false;
     setLoading(true);
+    setLoadFailed(false);
+    setError('');
     bookService
       .get(id)
-      .then((book) =>
+      .then((book) => {
+        if (cancelled) return;
         setForm({
           title: book.title,
           author: book.author,
           category: book.category || '',
           isbn: book.isbn,
           quantity: book.quantity
-        })
-      )
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLoadFailed(true);
+        setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   function validate() {
     const errors = {};
+    const qty = Number(form.quantity);
     if (!form.title.trim()) errors.title = 'Title is required';
     if (!form.author.trim()) errors.author = 'Author is required';
     if (!form.isbn.trim()) errors.isbn = 'ISBN is required';
-    if (form.quantity === '' || Number(form.quantity) < 0) {
-      errors.quantity = 'Quantity must be zero or more';
+    if (form.quantity === '' || !Number.isInteger(qty) || qty < 0) {
+      errors.quantity = 'Quantity must be a whole number zero or more';
     }
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -47,7 +67,8 @@ export default function BookForm() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!validate()) return;
+    if (loading || loadFailed || !validate()) return;
+    setError('');
     setSaving(true);
     try {
       const payload = { ...form, quantity: Number(form.quantity) };
@@ -71,7 +92,7 @@ export default function BookForm() {
       <Message type="error" text={error} />
       <Loader show={loading} />
       <form className="form" onSubmit={handleSubmit} noValidate>
-        <fieldset className="fields" disabled={loading}>
+        <fieldset className="fields" disabled={loading || loadFailed || saving}>
           <label>
             Title
             <input value={form.title} onChange={(e) => update('title', e.target.value)} />
@@ -96,20 +117,25 @@ export default function BookForm() {
             <input
               type="number"
               min="0"
+              step="1"
               value={form.quantity}
               onChange={(e) => update('quantity', e.target.value)}
             />
             {fieldErrors.quantity && <span className="field-error">{fieldErrors.quantity}</span>}
           </label>
-          <div className="actions">
-            <button className="btn primary" type="submit" disabled={saving || loading}>
-              {saving ? 'Saving...' : 'Save'}
-            </button>
-            <button className="btn" type="button" onClick={() => navigate('/books')}>
-              Cancel
-            </button>
-          </div>
         </fieldset>
+        <div className="actions">
+          <button
+            className="btn primary"
+            type="submit"
+            disabled={saving || loading || loadFailed}
+          >
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+          <button className="btn" type="button" onClick={() => navigate('/books')}>
+            Cancel
+          </button>
+        </div>
       </form>
     </section>
   );

@@ -10,9 +10,11 @@ export default function MembersList() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
 
-  const load = useCallback(async (term) => {
+  const load = useCallback(async (term, { clearInfo = false } = {}) => {
     setLoading(true);
+    if (clearInfo) setInfo('');
     try {
       setMembers(await memberService.list(term));
       setError('');
@@ -28,15 +30,18 @@ export default function MembersList() {
   }, [load]);
 
   async function handleDelete(member) {
-    if (!window.confirm(`Delete member "${member.name}"?`)) return;
+    if (busyId || !window.confirm(`Delete member "${member.name}"?`)) return;
+    setBusyId(member._id);
     try {
       await memberService.remove(member._id);
       setInfo('Member deleted');
       setError('');
-      load(search);
+      await load(search);
     } catch (err) {
       setInfo('');
       setError(err.message);
+    } finally {
+      setBusyId('');
     }
   }
 
@@ -51,7 +56,7 @@ export default function MembersList() {
         className="search"
         onSubmit={(e) => {
           e.preventDefault();
-          load(search);
+          load(search, { clearInfo: true });
         }}
       >
         <input
@@ -88,8 +93,12 @@ export default function MembersList() {
                 <td>{new Date(member.membershipDate).toLocaleDateString()}</td>
                 <td className="row-actions">
                   <Link className="btn small" to={`/members/${member._id}/edit`}>Edit</Link>
-                  <button className="btn small danger" onClick={() => handleDelete(member)}>
-                    Delete
+                  <button
+                    className="btn small danger"
+                    onClick={() => handleDelete(member)}
+                    disabled={busyId === member._id}
+                  >
+                    {busyId === member._id ? 'Deleting...' : 'Delete'}
                   </button>
                 </td>
               </tr>

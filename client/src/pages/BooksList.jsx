@@ -10,9 +10,11 @@ export default function BooksList() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState('');
 
-  const load = useCallback(async (term) => {
+  const load = useCallback(async (term, { clearInfo = false } = {}) => {
     setLoading(true);
+    if (clearInfo) setInfo('');
     try {
       setBooks(await bookService.list(term));
       setError('');
@@ -28,15 +30,18 @@ export default function BooksList() {
   }, [load]);
 
   async function handleDelete(book) {
-    if (!window.confirm(`Delete "${book.title}"?`)) return;
+    if (busyId || !window.confirm(`Delete "${book.title}"?`)) return;
+    setBusyId(book._id);
     try {
       await bookService.remove(book._id);
       setInfo('Book deleted');
       setError('');
-      load(search);
+      await load(search);
     } catch (err) {
       setInfo('');
       setError(err.message);
+    } finally {
+      setBusyId('');
     }
   }
 
@@ -51,7 +56,7 @@ export default function BooksList() {
         className="search"
         onSubmit={(e) => {
           e.preventDefault();
-          load(search);
+          load(search, { clearInfo: true });
         }}
       >
         <input
@@ -92,8 +97,12 @@ export default function BooksList() {
                 </td>
                 <td className="row-actions">
                   <Link className="btn small" to={`/books/${book._id}/edit`}>Edit</Link>
-                  <button className="btn small danger" onClick={() => handleDelete(book)}>
-                    Delete
+                  <button
+                    className="btn small danger"
+                    onClick={() => handleDelete(book)}
+                    disabled={busyId === book._id}
+                  >
+                    {busyId === book._id ? 'Deleting...' : 'Delete'}
                   </button>
                 </td>
               </tr>

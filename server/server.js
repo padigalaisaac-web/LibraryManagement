@@ -13,12 +13,14 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 dotenv.config();
 
 const app = express();
+app.disable('x-powered-by');
 
 /*
  * Railway provides PORT automatically.
  * 5000 is only used when running locally.
  */
 const PORT = process.env.PORT || 5000;
+const isProduction = process.env.NODE_ENV === 'production';
 
 const MONGODB_URI = process.env.MONGODB_URI;
 
@@ -36,21 +38,32 @@ if (!MONGODB_URI) {
  * For multiple frontend URLs:
  * CLIENT_ORIGIN=https://site1.com,https://site2.com
  */
-const allowedOrigins = process.env.CLIENT_ORIGIN
+const configuredOrigins = process.env.CLIENT_ORIGIN
   ? process.env.CLIENT_ORIGIN
       .split(',')
       .map((origin) => origin.trim())
       .filter(Boolean)
-  : true;
+  : [];
+
+const allowedOrigins =
+  configuredOrigins.length > 0
+    ? configuredOrigins
+    : isProduction
+      ? false
+      : ['http://localhost:5173', 'http://127.0.0.1:5173'];
+
+if (isProduction && configuredOrigins.length === 0) {
+  console.warn('WARNING: CLIENT_ORIGIN is not set in production; cross-origin requests are disabled.');
+}
 
 app.use(
   cors({
     origin: allowedOrigins,
-    credentials: true
+    credentials: false
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: '100kb' }));
 
 /*
  * Health check

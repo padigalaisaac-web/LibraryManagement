@@ -3,6 +3,12 @@ export function notFound(req, res) {
 }
 
 export function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'Invalid JSON payload' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Request payload too large' });
+  }
   if (err.name === 'ValidationError') {
     const message = Object.values(err.errors)
       .map((e) => e.message)
@@ -17,7 +23,15 @@ export function errorHandler(err, req, res, next) { // eslint-disable-line no-un
     return res.status(409).json({ message: `A record with this ${field} already exists` });
   }
   const status = err.status || 500;
-  return res.status(status).json({ message: err.message || 'Internal server error' });
+  if (status >= 500) {
+    console.error(err);
+    const message =
+      process.env.NODE_ENV === 'production'
+        ? 'Internal server error'
+        : err.message || 'Internal server error';
+    return res.status(status).json({ message });
+  }
+  return res.status(status).json({ message: err.message || 'Request failed' });
 }
 
 export function asyncHandler(fn) {
